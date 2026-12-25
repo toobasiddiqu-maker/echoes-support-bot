@@ -145,33 +145,32 @@ def main():
         "delivery, access codes or refunds — I'll answer from our help documents."
     )
 
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
+    # Only ONE question + answer is shown at a time (FAQ style): tapping a new
+    # question replaces the previous answer instead of stacking answers below
+    # each other, which confused customers on phones.
+    if "current_qa" not in st.session_state:
+        st.session_state.current_qa = None
 
     cols = st.columns(2)
     for i, q in enumerate(EXAMPLE_QUESTIONS):
         if cols[i % 2].button(q, key=f"example_{i}", use_container_width=True):
             st.session_state.pending_question = q
 
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-
     question = st.chat_input("Type your question…")
     if not question and st.session_state.get("pending_question"):
         question = st.session_state.pop("pending_question")
 
     if question:
-        st.session_state.messages.append({"role": "user", "content": question})
+        with st.spinner("Checking our help documents…"):
+            reply, _sources = answer_question(question)
+        st.session_state.current_qa = (question, reply)
+
+    if st.session_state.current_qa:
+        asked, reply = st.session_state.current_qa
         with st.chat_message("user"):
-            st.markdown(question)
+            st.markdown(asked)
         with st.chat_message("assistant"):
-            with st.spinner("Checking our help documents…"):
-                reply, sources = answer_question(question)
             st.markdown(reply)
-        st.session_state.messages.append(
-            {"role": "assistant", "content": reply}
-        )
 
     st.markdown(
         '<div class="echoes-footer">Echoes Of Gratitude · Digital products delivered '
